@@ -27,18 +27,18 @@ Config file: `BepInEx/config/com.airstudio.ai.rankrestrictions.cfg`
 | `Enable AI Rank Gating` | `true` | Master on/off switch. |
 | `AI Rank Calculation Mode` | `Dynamic` | `Static` = one fixed cap for all AI. `Dynamic` = per-faction rank from its own score. |
 | `Max Allowed Aircraft Rank (Mode A)` | `6` | Static-mode cap (1 = lowest … 6 = highest). Only used in Static mode. |
-| `Score Needed For Rank 2…6` | `100 / 200 / 300 / 400 / 500` | Per-tier dynamic thresholds, each its own entry. Below all thresholds → rank 1 only. A threshold ≤ 0 is skipped (that tier unlocks implicitly via higher tiers). |
+| `Score Needed For Rank 2…6` | `50 / 150 / 300 / 300 / 600` | Per-tier dynamic thresholds, each its own entry. Below all thresholds → rank 1 only. A threshold ≤ 0 is skipped (that tier unlocks implicitly via higher tiers). |
 
 ### Dynamic mode example (defaults)
 
 | Faction score | AI rank cap |
 |---|---|
-| 0 – 99 | 1 |
-| 100 – 199 | 2 |
-| 200 – 299 | 3 |
-| 300 – 399 | 4 |
-| 400 – 499 | 5 |
-| 500+ | 6 |
+| 0 – 49 | 1 |
+| 50 – 149 | 2 |
+| 150 – 299 | 3 |
+| 300 – 599 | 4–6 (ranks 4 & 5 unlock at 300; rank 6 at 600) |
+
+Note: Rank 4 and Rank 5 both default to 300, so they unlock simultaneously. Rank 6 requires 600.
 
 ## Logging
 
