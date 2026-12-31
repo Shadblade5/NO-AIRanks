@@ -1,36 +1,27 @@
 using BepInEx;
 using BepInEx.Configuration;
-using BepInEx.Logging;
 using HarmonyLib;
-using NuclearOption;
-using NuclearOption.Networking;
-using NuclearOption.SavedMission;
-using System.Collections.Generic;
-using UnityEngine;
 
 namespace AIRanks
 {
-    [BepInPlugin(Guid, "AI Rank Restrictions", "1.0.0")]
+    [BepInPlugin(Guid, "AI Rank Restrictions", "1.0.2")]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.airstudio.ai.rankrestrictions";
-        internal static ManualLogSource Log;
         
-        // Mode selection config
         private ConfigEntry<RankMode> RankingMode;
         private ConfigEntry<bool> EnableRankGating;
-        
-        // Mode A: Static rank
         private ConfigEntry<int> StaticAIRank;
         
         public enum RankMode { Static, Dynamic }
 
         internal static Plugin Instance;
+        internal static BepInEx.Logging.ManualLogSource Log;
 
         private void Awake()
         {
-            Log = Logger;
             Instance = this;
+            Log = Logger;
             
             EnableRankGating = Config.Bind("General", "Enable AI Rank Gating", true,
                 "Block aircraft that require higher ranks than the faction has");
@@ -42,70 +33,70 @@ namespace AIRanks
                 "Maximum aircraft tier that can spawn when using static mode. Higher values allow advanced jets.");
             
             ApplyHarmonyPatches();
-            
-            Log.LogInfo($"AI Rank Restrictions loaded! Mode: {(RankingMode.Value == RankMode.Static ? "Static" : "Dynamic")}, Enable: {EnableRankGating.Value}");
         }
 
         private void ApplyHarmonyPatches()
         {
             var harmony = new Harmony(Guid);
             
-            // Patch Spawner.CmdRequestSpawnAircraft to filter out aircraft above AI rank limits
-            var origCmdReqSpawn = AccessTools.Method(typeof(Spawner), "CmdRequestSpawnAircraft");
-            if (origCmdReqSpawn != null) {
-                Log.LogInfo("Found Spawner.CmdRequestSpawnAircraft method - patching for dynamic spawn prevention");
-                
-                // Prefix takes same params as original plus INetworkPlayer sender at end
-                harmony.Patch(origCmdReqSpawn, new HarmonyMethod(typeof(SpawnFilterPatch), nameof(SpawnFilterPatch.Prefix)), null);
+            // Patch Airbase.TrySpawnAircraft - catches BOTH player AND AI spawns!
+            // When sender is null -> AI spawn; otherwise it's a player request via CmdRequestSpawnAircraft
+            // Actual signature from Cecil inspection:
+            // TrySpawnResult TrySpawnAircraft(Player player, AircraftDefinition definition, LiveryKey livery, 
+            //   Loadout loadout, Dictionary<VehicleDefinition,FactionHQ/RuntimeSupply> cargoSupply, float fuelLevel)
+            
+            var trySpawnMethod = AccessTools.Method(typeof(Airbase), "TrySpawnAircraft");
+            
+            if (trySpawnMethod != null) {
+                Logger.LogInfo($"Patched Airbase.TrySpawnAircraft for AI rank gate");
+                harmony.Patch(trySpawnMethod, new HarmonyMethod(typeof(AIGatePatch), nameof(AIGatePatch.Prefix)));
             } else {
-                Log.LogWarning("Spawner.CmdRequestSpawnAircraft not found - mod may not work correctly");
+                Logger.LogError("Airbase.TrySpawnAircraft not found - THIS IS THE CRITICAL PATCH FOR AI SPAWNING");
             }
 
-            Log.LogInfo("Patches applied successfully");
+            Logger.LogInfo($"AI Rank Restrictions v1.0.2 loaded successfully");
         }
 
-        // Access to config for other classes
         public bool IsEnabled => EnableRankGating.Value;
         public RankMode CurrentMode => RankingMode.Value;
         public int StaticRank => StaticAIRank.Value;
     }
 
     /// <summary>
-    /// Harmony prefix patch to prevent spawning aircraft above AI rank limits
+    /// THE REAL AI SPAWN GATE! FactionHQ.DeployAIAircraft calls Airbase.TrySpawnAircraft(null, ...) directly.
+    /// When sender/player is null -> we know it's an AI-controlled unit and can apply our rank limit.
+    /// Signature confirmed by Cecil inspection above.
     /// </summary>
-    [HarmonyPatch(typeof(Spawner), "CmdRequestSpawnAircraft")]
-    internal static class SpawnFilterPatch
+    [HarmonyPatch(typeof(Airbase), "TrySpawnAircraft")]
+    internal static class AIGatePatch
     {
-        public static bool Prefix(Airbase airbase, AircraftDefinition definition, LiveryKey livery, Loadout loadout, float fuelAmount, object sender = null)
+        public static bool Prefix(
+            object player,                        // null == AI-spawned unit (will be NuclearOption.Networking.Player)
+            AircraftDefinition definition,
+            ref Airbase.TrySpawnResult __result)  // return value
+        
         {
             var plugin = Plugin.Instance;
-            
-            // Skip if gating disabled or invalid definition
-            if (!plugin.IsEnabled || definition == null) return true;
 
-            // Get current AI rank for the spawning faction (simplified: use first HQ we find)
-            int currentRank = GetCurrentAIRank(airbase);
-            
-            int requiredRank = definition.aircraftParameters.rankRequired;
-            
+            // Let players through untouched; only gate AI (player == null)
+            if (!plugin.IsEnabled || player != null || definition == null) return true;
+
+            int requiredRank = definition.aircraftParameters?.rankRequired ?? 0;
+
+            // For now only gate in Static (Mode A); Dynamic comes later
+            if (plugin.CurrentMode != Plugin.RankMode.Static) return true;
+
+            int currentRank = plugin.StaticRank;
+
             if (requiredRank > currentRank) {
-                // Reject spawn attempt due to insufficient rank
-                Plugin.Log?.LogWarning($"Spawn blocked: '{definition.unitName}' requires rank {requiredRank}, but faction has only rank {currentRank}");
-                return false; // don't run original method - block it completely
+                Plugin.Log?.LogInfo($"AI spawn blocked: '{definition.unitName}' requires rank {requiredRank}, faction cap is {currentRank}");
+                
+                // TrySpawnResult is a struct(allowed, hangar, delayedSpawn). Return Allowed=false.
+                __result = new Airbase.TrySpawnResult(false, null, false);
+                return false; // skip original - no aircraft spawns
             }
 
-            return true; // allow normal behavior
-        }
-
-        private static int GetCurrentAIRank(Airbase airbase)
-        {
-            // For now: don't depend on HQ - we can add faction-specific tracking later if needed
-            if (airbase == null) return Plugin.Instance.StaticRank; // fallback to static
-            
-            var plugin = Plugin.Instance;
-            
-            // Mode A only for now - return static rank directly
-            return plugin.StaticRank;
+            return true;
         }
     }
 }
