@@ -46,7 +46,7 @@ namespace AIRanks
                 "Maximum aircraft tier that can spawn when using static mode (1=lowest, 6=highest).");
 
             DynamicRankThresholds = Config.Bind("General", "Dynamic Rank Thresholds",
-                new float[] { 5000f, 15000f, 30000f, 50000f, 75000f },
+                new float[] { 100f, 200f, 300f, 400f, 500f },
                 "Score thresholds for dynamic mode. Index 0 = score needed for rank 2, index 4 = score for rank 6. " +
                 "Below all thresholds = rank 1. Empty list disables AI rank gating in dynamic mode.");
 
