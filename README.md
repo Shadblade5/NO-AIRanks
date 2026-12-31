@@ -68,6 +68,23 @@ dotnet build -c Release        # .NET SDK, targets net472
 The project references game assemblies directly from `GameDir` in the csproj — adjust that path
 if your install lives elsewhere.
 
+## AI Assistance Declaration
+
+This mod was created with substantial generative/agentic AI assistance. The codebase was written
+with an AI assistant under human direction, review, and testing (NOMNOM Policy §1.2). Declared as
+`isAiAssisted: "True"` in the NOMNOM manifest.
+
+## Multiplayer Note
+
+This mod only *restricts* AI aircraft spawns; it grants no player advantage (no spawn manipulation,
+fund/ammunition changes, or automation of any kind). Rank gating reads each faction's live score at
+spawn time. For consistent behavior in multiplayer, install on the host/server — client-only installs
+cannot override authoritative server-side gating.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
 ## Changelog
 
 ### v1.3.0
