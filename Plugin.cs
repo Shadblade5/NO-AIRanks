@@ -29,8 +29,8 @@ namespace AIRanks
             RankingMode = Config.Bind("General", "AI Rank Calculation Mode", RankMode.Static,
                 "Static: fixed rank for all AI | Dynamic: scale based on faction score");
             
-            StaticAIRank = Config.Bind("General", "Max Allowed Aircraft Rank (Mode A)", 1,
-                "Maximum aircraft tier that can spawn when using static mode. Higher values allow advanced jets.");
+            StaticAIRank = Config.Bind("General", "Max Allowed Aircraft Rank (Mode A)", 6,
+                "Maximum aircraft tier that can spawn when using static mode (1=lowest, 6=highest).");
             
             ApplyHarmonyPatches();
         }
