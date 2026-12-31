@@ -6,7 +6,7 @@
     <OutputType>Library</OutputType>
     <!-- BepInEx 5 plugins load in Unity's Mono runtime; no extra deps needed at build time -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <GameDir>D:\Steamlibrary\steamapps\common\Nuclear Option</GameDir>
+    <GameDir>C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option</GameDir>
     <ManagedDir>$(GameDir)\NuclearOption_Data\Managed</ManagedDir>
     <BepInExCore>$(GameDir)\BepInEx\core</BepInExCore>
   </PropertyGroup>
