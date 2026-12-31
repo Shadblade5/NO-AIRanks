@@ -6,10 +6,11 @@ using System.Linq;
 
 namespace AIRanks
 {
-    [BepInPlugin(Guid, "AI Rank Restrictions", "1.2.0")]
+    [BepInPlugin(Guid, "AI Rank Restrictions", Version)]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.airstudio.ai.rankrestrictions";
+        public const string Version = "1.3.0";
 
         private ConfigEntry<RankMode> RankingMode;
         private ConfigEntry<bool> EnableRankGating;
@@ -50,8 +51,8 @@ namespace AIRanks
                 "Maximum aircraft tier that can spawn when using static mode (1=lowest, 6=highest).");
 
             ThresholdRank2 = Config.Bind("General", "Score Needed For Rank 2",
-                100f, "Faction score required to unlock rank 2 AI aircraft (dynamic mode). Set to 0 for no gating at that tier." +
-                " Below all thresholds = rank 1 only.");
+                100f, "Faction score required to unlock rank 2 AI aircraft (dynamic mode). A threshold of 0 or less disables that tier's check." +
+                " Below all thresholds = rank 1 only. To disable gating entirely, turn off 'Enable AI Rank Gating' instead.");
             ThresholdRank3 = Config.Bind("General", "Score Needed For Rank 3",
                 200f, "Faction score required to unlock rank 3 AI aircraft (dynamic mode).");
             ThresholdRank4 = Config.Bind("General", "Score Needed For Rank 4",
@@ -109,7 +110,7 @@ namespace AIRanks
                 Logger.LogWarning("FactionHQ.SetScore not found - dynamic rank-up logging disabled (gating still works)");
             }
 
-            Logger.LogInfo("AI Rank Restrictions v1.2.0 loaded successfully");
+            Logger.LogInfo($"AI Rank Restrictions v{Version} loaded successfully");
         }
 
         public bool IsEnabled => EnableRankGating.Value;
@@ -117,8 +118,8 @@ namespace AIRanks
         public int StaticRank => StaticAIRank.Value;
         /// <summary>
         /// The five per-rank thresholds in ascending order: index 0 = score for rank 2, etc.
-        /// Any threshold at or below zero is treated as disabled and skipped, so setting
-        /// one to 0 lets that tier through without gating it individually.
+        /// Any threshold at or below zero is skipped entirely - that tier is then only
+        /// unlocked implicitly when a higher tier's threshold is met.
         /// </summary>
         public float[] DynamicThresholds => new[]
         {
@@ -155,8 +156,6 @@ namespace AIRanks
 
             // Dynamic mode: prefer the HQ that is actually deploying.
             float[] thresholds = plugin.DynamicThresholds;
-            if (thresholds.Length == 0) return -1; // dynamic with no thresholds = gating disabled
-
             FactionHQ hq = CurrentAIHQ;
             if (hq != null)
                 return RankFromScore(hq.NetworkfactionScore, thresholds);
@@ -205,10 +204,6 @@ namespace AIRanks
             int requiredRank = definition.aircraftParameters?.rankRequired ?? 0;
             if (requiredRank > cap)
             {
-                Plugin.Log?.LogInfo($"[AIRanks] AI spawn blocked: '{definition.unitName}' requires rank {requiredRank}, but " +
-                    (Plugin.CurrentAIHQ != null ? $"{Plugin.HQName(Plugin.CurrentAIHQ)}" : "AI") +
-                    $" is at rank {cap} ({plugin.CurrentMode} mode)");
-
                 __result = new Airbase.TrySpawnResult(false, null, false);
                 return false; // skip original - no aircraft spawns
             }
@@ -249,9 +244,16 @@ namespace AIRanks
 
             try
             {
-                float[] thresholds = plugin.DynamicThresholds;
-                if (thresholds.Length == 0) return;
+                // Purge entries for destroyed FactionHQ instances (match ended) so the cache
+                // never grows across matches and a fresh HQ is always measured from scratch.
+                var stale = new List<FactionHQ>();
+                foreach (var key in Plugin.LastLoggedRank.Keys)
+                    if (key == null)
+                        stale.Add(key);
+                foreach (var key in stale)
+                    Plugin.LastLoggedRank.Remove(key);
 
+                float[] thresholds = plugin.DynamicThresholds;
                 int newRank = Plugin.RankFromScore(score, thresholds);
                 if (!Plugin.LastLoggedRank.TryGetValue(__instance, out int oldRank))
                 {
