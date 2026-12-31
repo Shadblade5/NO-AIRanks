@@ -14,7 +14,11 @@ namespace AIRanks
         private ConfigEntry<RankMode> RankingMode;
         private ConfigEntry<bool> EnableRankGating;
         private ConfigEntry<int> StaticAIRank;
-        private ConfigEntry<float[]> DynamicRankThresholds;
+        private ConfigEntry<float> ThresholdRank2;
+        private ConfigEntry<float> ThresholdRank3;
+        private ConfigEntry<float> ThresholdRank4;
+        private ConfigEntry<float> ThresholdRank5;
+        private ConfigEntry<float> ThresholdRank6;
 
         public enum RankMode { Static, Dynamic }
 
@@ -45,10 +49,17 @@ namespace AIRanks
             StaticAIRank = Config.Bind("General", "Max Allowed Aircraft Rank (Mode A)", 6,
                 "Maximum aircraft tier that can spawn when using static mode (1=lowest, 6=highest).");
 
-            DynamicRankThresholds = Config.Bind("General", "Dynamic Rank Thresholds",
-                new float[] { 100f, 200f, 300f, 400f, 500f },
-                "Score thresholds for dynamic mode. Index 0 = score needed for rank 2, index 4 = score for rank 6. " +
-                "Below all thresholds = rank 1. Empty list disables AI rank gating in dynamic mode.");
+            ThresholdRank2 = Config.Bind("General", "Score Needed For Rank 2",
+                100f, "Faction score required to unlock rank 2 AI aircraft (dynamic mode). Set to 0 for no gating at that tier." +
+                " Below all thresholds = rank 1 only.");
+            ThresholdRank3 = Config.Bind("General", "Score Needed For Rank 3",
+                200f, "Faction score required to unlock rank 3 AI aircraft (dynamic mode).");
+            ThresholdRank4 = Config.Bind("General", "Score Needed For Rank 4",
+                300f, "Faction score required to unlock rank 4 AI aircraft (dynamic mode).");
+            ThresholdRank5 = Config.Bind("General", "Score Needed For Rank 5",
+                400f, "Faction score required to unlock rank 5 AI aircraft (dynamic mode).");
+            ThresholdRank6 = Config.Bind("General", "Score Needed For Rank 6",
+                500f, "Faction score required to unlock rank 6 (highest) AI aircraft (dynamic mode).");
 
             ApplyHarmonyPatches();
         }
@@ -104,7 +115,19 @@ namespace AIRanks
         public bool IsEnabled => EnableRankGating.Value;
         public RankMode CurrentMode => RankingMode.Value;
         public int StaticRank => StaticAIRank.Value;
-        public float[] DynamicThresholds => DynamicRankThresholds.Value ?? new float[0];
+        /// <summary>
+        /// The five per-rank thresholds in ascending order: index 0 = score for rank 2, etc.
+        /// Any threshold at or below zero is treated as disabled and skipped, so setting
+        /// one to 0 lets that tier through without gating it individually.
+        /// </summary>
+        public float[] DynamicThresholds => new[]
+        {
+            ThresholdRank2.Value,
+            ThresholdRank3.Value,
+            ThresholdRank4.Value,
+            ThresholdRank5.Value,
+            ThresholdRank6.Value
+        };
 
         /// <summary>
         /// Convert a faction's current score into an aircraft rank using the configured thresholds.
@@ -114,7 +137,7 @@ namespace AIRanks
         {
             for (int i = thresholds.Length - 1; i >= 0; i--)
             {
-                if (score >= thresholds[i]) return i + 2;
+                if (thresholds[i] > 0f && score >= thresholds[i]) return i + 2;
             }
             return 1;
         }
