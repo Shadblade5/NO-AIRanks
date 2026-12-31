@@ -39,7 +39,7 @@ namespace AIRanks
             EnableRankGating = Config.Bind("General", "Enable AI Rank Gating", true,
                 "Block aircraft that require a higher rank than the faction has earned.");
 
-            RankingMode = Config.Bind("General", "AI Rank Calculation Mode", RankMode.Static,
+            RankingMode = Config.Bind("General", "AI Rank Calculation Mode", RankMode.Dynamic,
                 "Static: one fixed rank cap for all AI. Dynamic: each faction's AI rank scales with its own score via the custom thresholds below.");
 
             StaticAIRank = Config.Bind("General", "Max Allowed Aircraft Rank (Mode A)", 6,
